@@ -1,6 +1,6 @@
 import { ascii, lowercase } from './utils';
 
-export type Level = typeof LEVEL[keyof typeof LEVEL]['name'];
+export type Level = keyof typeof LEVEL;
 export type Formatter = (entry: LogEntry) => string;
 
 export type LogEntry = {
@@ -28,16 +28,16 @@ const LEVEL = {
 const COLORS: {
   [K in Level]: (str: string) => string;
 } = {
-  ERROR:   ascii.red,
-  WARNING: ascii.yellow,
-  NOTICE:  ascii.cyan,
-  INFO:    ascii.default,
-  DEBUG:   ascii.dim,
+  error:   ascii.red,
+  warning: ascii.yellow,
+  notice:  ascii.cyan,
+  info:    ascii.default,
+  debug:   ascii.dim,
 };
 
 export const createLogger = ({
   silent = false,
-  level  = 'INFO',
+  level  = 'info',
   json   = false,
   format = undefined,
 }: {
@@ -46,7 +46,7 @@ export const createLogger = ({
   json?:   boolean;
   format?: Formatter;
 } = {}) => {
-  const minLevel = silent ? LEVEL.error.code : LEVEL[lowercase(level)].code;
+  const minLevel = silent ? LEVEL.error.code : LEVEL[level].code;
   const formatter = format ?? (json ? formatters.json : formatters.pretty);
   const instance: any = {};
 
@@ -86,7 +86,7 @@ const standardFormatter: Formatter = ({
   message,
   timestamp,
 }) => {
-  const abv = COLORS[level.name](level.abv);
+  const abv = COLORS[lowercase(level.name)](level.abv);
   const msg = messageOf(message);
 
   const ts = ''
