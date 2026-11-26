@@ -1,0 +1,13 @@
+{
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.spec.ts"],
+  "compilerOptions": {
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "rootDir": "src",
+    "types": ["bun"],
+    "declaration": true,
+    "strict": true,
+    "noImplicitAny": true,
+  },
+}
