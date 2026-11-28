@@ -18,11 +18,11 @@ export type Logger = {
 };
 
 const LEVEL = {
-  error:   { code: 3, name: 'ERROR',   abv: 'ERR', stream: process.stderr },
-  warning: { code: 4, name: 'WARNING', abv: 'WRN', stream: process.stdout },
-  notice:  { code: 5, name: 'NOTICE',  abv: 'NTC', stream: process.stdout },
-  info:    { code: 6, name: 'INFO',    abv: 'INF', stream: process.stdout },
-  debug:   { code: 7, name: 'DEBUG',   abv: 'DBG', stream: process.stdout },
+  error:   { severity: 3, name: 'ERROR',   abv: 'ERR', stream: process.stderr },
+  warning: { severity: 4, name: 'WARNING', abv: 'WRN', stream: process.stdout },
+  notice:  { severity: 5, name: 'NOTICE',  abv: 'NTC', stream: process.stdout },
+  info:    { severity: 6, name: 'INFO',    abv: 'INF', stream: process.stdout },
+  debug:   { severity: 7, name: 'DEBUG',   abv: 'DBG', stream: process.stdout },
 } as const;
 
 const COLORS: {
@@ -46,12 +46,12 @@ export const createLogger = ({
   json?:   boolean;
   format?: Formatter;
 } = {}) => {
-  const minLevel = silent ? LEVEL.error.code : LEVEL[level].code;
+  const minSeverity = silent ? LEVEL.error.severity : LEVEL[level].severity;
   const formatter = format ?? (json ? formatters.json : formatters.pretty);
   const instance: any = {};
 
   for (const [name, level] of Object.entries(LEVEL)) {
-    instance[name.toLowerCase()] = level.code <= minLevel
+    instance[name.toLowerCase()] = level.severity <= minSeverity
       ? createMethod({ level, formatter })
       : () => { };
   }
