@@ -1,7 +1,8 @@
 import { u } from './utils.js';
 
 export type Level = keyof typeof LEVEL;
-export type Formatter = (entry: LogEntry) => string;
+export type Formatter = (entry: LogEntry, options: FormatOptions) => string;
+export type FormatOptions = { colors: boolean };
 
 export type LogEntry = {
   level: typeof LEVEL[keyof typeof LEVEL];
@@ -40,11 +41,13 @@ export const createLogger = ({
   level  = 'info',
   json   = false,
   format = undefined,
+  colors = !process.env.NO_COLOR,
 }: {
   silent?: boolean;
   level?:  Level;
   json?:   boolean;
   format?: Formatter;
+  colors?: boolean;
 } = {}) => {
   const minSeverity = silent ? LEVEL.error.severity : LEVEL[level].severity;
   const formatter = format ?? (json ? formatters.json : formatters.pretty);
@@ -52,7 +55,7 @@ export const createLogger = ({
 
   for (const [name, level] of Object.entries(LEVEL)) {
     instance[name.toLowerCase()] = level.severity <= minSeverity
-      ? createMethod({ level, formatter })
+      ? createMethod({ level, formatter, options: { colors } })
       : () => { };
   }
 
@@ -62,14 +65,16 @@ export const createLogger = ({
 const createMethod = ({
   level,
   formatter,
+  options,
 }: {
   level: typeof LEVEL[keyof typeof LEVEL];
   formatter: Formatter;
+  options: FormatOptions;
 }) => (message: string | Error) => level.stream.write(formatter({
   level,
   message,
   timestamp: new Date(),
-}).trim() + '\n');
+}, options).trim() + '\n');
 
 const messageOf = (value: string | Error): string => typeof value === 'string'
   ? value
@@ -85,8 +90,11 @@ const standardFormatter: Formatter = ({
   level,
   message,
   timestamp,
+}, {
+  colors,
 }) => {
-  const abv = COLORS[u.lowercase(level.name)](level.abv);
+  const paint = (style: (str: string) => string, str: string) => colors ? style(str) : str;
+  const abv = paint(COLORS[u.lowercase(level.name)], level.abv);
   const msg = messageOf(message);
 
   const ts = ''
@@ -95,7 +103,7 @@ const standardFormatter: Formatter = ({
     + ':' + timestamp.getUTCSeconds().toString().padStart(2, '0')
     + '.' + timestamp.getUTCMilliseconds().toString().padStart(3, '0');
 
-  return `${u.dim(ts)} [${abv}] ${msg}\n`;
+  return `${paint(u.dim, ts)} [${abv}] ${msg}\n`;
 };
 
 export const formatters = {

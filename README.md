@@ -57,12 +57,13 @@ log.info('request handled');  // ignored
 
 ## Options
 
-| option   | type        | default     | description                        |
-| :------- | :---------- | :---------- | :--------------------------------- |
-| `level`  | `Level`     | `'info'`    | least severe level written         |
-| `json`   | `boolean`   | `false`     | one JSON object per line           |
-| `format` | `Formatter` | `undefined` | custom formatter, wins over `json` |
-| `silent` | `boolean`   | `false`     | only write errors, ignores `level` |
+| option   | type        | default           | description                        |
+| :------- | :---------- | :---------------- | :--------------------------------- |
+| `level`  | `Level`     | `'info'`          | least severe level written         |
+| `json`   | `boolean`   | `false`           | one JSON object per line           |
+| `format` | `Formatter` | `undefined`       | custom formatter, wins over `json` |
+| `silent` | `boolean`   | `false`           | only write errors, ignores `level` |
+| `colors` | `boolean`   | unless `NO_COLOR` | ANSI colors in `pretty` output     |
 
 `Level` is one of `'error'`, `'warning'`, `'notice'`, `'info'` or `'debug'`,
 always in lowercase.
@@ -77,6 +78,13 @@ message.
 17:57:26.351 [INF] server started
 ```
 
+Colors are on unless the [`NO_COLOR`][no-color] environment variable is set
+to a non-empty value. Pass `colors: false` to turn them off for a logger
+writing to a file or a collector, or `colors: true` to keep them on whatever
+`NO_COLOR` says. The `json` formatter never has colors.
+
+[no-color]: https://no-color.org
+
 With `json: true`, each entry is a single line of JSON, with the timestamp as a
 full ISO 8601 string in UTC:
 
@@ -89,14 +97,17 @@ log.error(new RangeError('page must be positive'));
 
 ## Custom formatters
 
-A `Formatter` is a function from a `LogEntry` to a string. The logger trims
-whatever it returns and adds a single trailing newline.
+A `Formatter` is a function from a `LogEntry` and the logger's
+`FormatOptions` to a string. The logger trims whatever it returns and adds a
+single trailing newline.
 
 | field       | type              | description                         |
 | :---------- | :---------------- | :---------------------------------- |
-| `level`     | `object`          | `{ code, name, abv, stream }`       |
+| `level`     | `object`          | `{ severity, name, abv, stream }`   |
 | `message`   | `string \| Error` | exactly what was passed to a method |
 | `timestamp` | `Date`            | when the method was called          |
+
+`FormatOptions` is `{ colors: boolean }`, the logger's `colors` option.
 
 Both built-in formatters are exported as `formatters.pretty` and
 `formatters.json`, so a custom one can build on them:
@@ -104,7 +115,7 @@ Both built-in formatters are exported as `formatters.pretty` and
 ```ts
 import { createLogger, formatters, type Formatter } from '@reasonable-stack/logger';
 
-const withPid: Formatter = (entry) => `[${process.pid}] ${formatters.pretty(entry)}`;
+const withPid: Formatter = (entry, options) => `[${process.pid}] ${formatters.pretty(entry, options)}`;
 
 const log = createLogger({ format: withPid });
 
@@ -118,9 +129,9 @@ log.info('worker ready'); // => [4242] 17:57:26.351 [INF] worker ready
 - **Errors lose their stack.** Both built-in formatters render an `Error` as
   `` `${name}: ${message}` ``; the stack trace and `cause` are dropped. Write a
   custom formatter if you need them.
-- **Colors are always on.** The `pretty` formatter emits ANSI escape codes even
-  when the output isn't a terminal, and it doesn't honor `NO_COLOR`. Prefer
-  `json: true` when logs go to a file or a collector.
+- **Colors don't follow the terminal.** Only `NO_COLOR` and the `colors`
+  option turn them off: output piped to a file keeps its ANSI escape codes
+  unless you pass `colors: false`.
 - **Pretty timestamps are UTC time only**, with no date and no offset.
 - **Node.js or Bun only.** Entries are written with `process.stdout` and
   `process.stderr`, so it won't run in a browser.
