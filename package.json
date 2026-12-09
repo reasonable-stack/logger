@@ -4,7 +4,7 @@
   "description": "A reasonably good logger.",
   "author": "Rafael Willians <me@rwillians.com>",
   "license": "MIT",
-  "keywords": ["maybe", "result"],
+  "keywords": ["log", "logger", "pretty"],
   "publishConfig": {
     "access": "public"
   },

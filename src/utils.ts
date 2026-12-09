@@ -1,5 +1,3 @@
-export type Expand<T> = T extends object ? { [K in keyof T]: T[K] } : never;
-
 const ASCII_STYLES = {
   black:   { open: '\x1b[30m', close: '\x1b[0m' },
   blue:    { open: '\x1b[34m', close: '\x1b[0m' },
@@ -13,7 +11,7 @@ const ASCII_STYLES = {
   yellow:  { open: '\x1b[33m', close: '\x1b[0m' },
 } as const;
 
-export const ascii: Expand<{
+const ascii: u.expand<{
   [K in keyof typeof ASCII_STYLES]: (str: string) => string;
 } & {
   readonly default: (str: string) => string;
@@ -23,4 +21,32 @@ export const ascii: Expand<{
         .concat([['default', (str: string) => str]]),
 );
 
-export const lowercase = <T extends string>(str: T): Lowercase<T> => str.toLowerCase() as Lowercase<T>;
+export namespace u {
+  export type ctor<T>   = new (...args: any[]) => T;
+  export type expand<T> = T extends object ? { [K in keyof T]: T[K] }
+                        : never;
+  export type unwrap<T> = T extends Array<infer S>   ? S
+                        : T extends Set<infer S>     ? S
+                        : T extends WeakSet<infer S> ? S
+                        : never;
+
+  export const raise = (error: Error | string | unknown): never => {
+    if (error instanceof Error)    throw error;
+    if (typeof error === 'string') throw new Error(error);
+                                   throw new Error('Unknown error');
+  };
+
+  export const lowercase = <T extends string>(str: T): Lowercase<T> => str.toLowerCase() as Lowercase<T>;
+  export const self      = <T>(value: T): T => value;
+
+  export const black   = ascii.black;
+  export const blue    = ascii.blue;
+  export const bold    = ascii.bold;
+  export const cyan    = ascii.cyan;
+  export const dim     = ascii.dim;
+  export const green   = ascii.green;
+  export const magenta = ascii.magenta;
+  export const red     = ascii.red;
+  export const white   = ascii.white;
+  export const yellow  = ascii.yellow;
+}

@@ -1,4 +1,4 @@
-import { ascii, lowercase } from './utils';
+import { u } from './utils';
 
 export type Level = keyof typeof LEVEL;
 export type Formatter = (entry: LogEntry) => string;
@@ -28,11 +28,11 @@ const LEVEL = {
 const COLORS: {
   [K in Level]: (str: string) => string;
 } = {
-  error:   ascii.red,
-  warning: ascii.yellow,
-  notice:  ascii.cyan,
-  info:    ascii.default,
-  debug:   ascii.dim,
+  error:   u.red,
+  warning: u.yellow,
+  notice:  u.cyan,
+  info:    u.self,
+  debug:   u.dim,
 };
 
 export const createLogger = ({
@@ -86,7 +86,7 @@ const standardFormatter: Formatter = ({
   message,
   timestamp,
 }) => {
-  const abv = COLORS[lowercase(level.name)](level.abv);
+  const abv = COLORS[u.lowercase(level.name)](level.abv);
   const msg = messageOf(message);
 
   const ts = ''
@@ -95,7 +95,7 @@ const standardFormatter: Formatter = ({
     + ':' + timestamp.getUTCSeconds().toString().padStart(2, '0')
     + '.' + timestamp.getUTCMilliseconds().toString().padStart(3, '0');
 
-  return `${ascii.dim(ts)} [${abv}] ${msg}\n`;
+  return `${u.dim(ts)} [${abv}] ${msg}\n`;
 };
 
 export const formatters = {
