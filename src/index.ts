@@ -5,4 +5,4 @@ export {
   type Logger,
   createLogger,
   formatters,
-} from './logger';
+} from './logger.js';

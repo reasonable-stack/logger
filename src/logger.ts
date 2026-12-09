@@ -1,4 +1,4 @@
-import { u } from './utils';
+import { u } from './utils.js';
 
 export type Level = keyof typeof LEVEL;
 export type Formatter = (entry: LogEntry) => string;
