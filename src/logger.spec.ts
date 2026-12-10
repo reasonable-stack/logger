@@ -5,13 +5,10 @@ const NOW = new Date('2026-11-26T17:57:26.351Z');
 
 let stdout: string[];
 let stderr: string[];
-let noColor: string | undefined;
 
 beforeEach(() => {
   stdout = [];
   stderr = [];
-  noColor = process.env.NO_COLOR;
-  delete process.env.NO_COLOR;
 
   setSystemTime(NOW);
   spyOn(process.stdout, 'write').mockImplementation((chunk) => stdout.push(String(chunk)) > 0);
@@ -19,9 +16,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (noColor === undefined) delete process.env.NO_COLOR;
-  else                       process.env.NO_COLOR = noColor;
-
   setSystemTime();
   (process.stdout.write as any).mockRestore();
   (process.stderr.write as any).mockRestore();
@@ -34,6 +28,16 @@ const logAll = (log: ReturnType<typeof createLogger>) => {
   log.info('i');
   log.debug('d');
 };
+
+// Logs a warning from a fresh process, since NO_COLOR is only read on load.
+const warnWith = (NO_COLOR: string, options = '') => Bun.spawnSync({
+  cmd: [
+    process.execPath,
+    '-e',
+    `import { createLogger } from '${import.meta.dir}/index.ts'; createLogger(${options}).warning('careful');`,
+  ],
+  env: { ...process.env, NO_COLOR },
+}).stdout.toString();
 
 const written = () => [...stderr, ...stdout].map((line) => JSON.parse(line).message);
 
@@ -123,25 +127,22 @@ describe('colors', () => {
     expect(stdout[0]).toContain('\x1b[33mWRN\x1b[0m');
   });
 
-  test('are off by default when NO_COLOR is set', () => {
-    process.env.NO_COLOR = '1';
-    createLogger().warning('careful');
+  test('are off when NO_COLOR is set', () => {
+    const output = warnWith('1');
 
-    expect(stdout).toEqual(['17:57:26.351 [WRN] careful\n']);
+    expect(output).toContain('[WRN] careful');
+    expect(output).not.toContain('\x1b[');
   });
 
   test('stay on when NO_COLOR is empty', () => {
-    process.env.NO_COLOR = '';
-    createLogger().warning('careful');
-
-    expect(stdout[0]).toContain('\x1b[33mWRN\x1b[0m');
+    expect(warnWith('')).toContain('\x1b[33mWRN\x1b[0m');
   });
 
-  test('can be forced on despite NO_COLOR', () => {
-    process.env.NO_COLOR = '1';
-    createLogger({ colors: true }).warning('careful');
+  test('stay off when NO_COLOR is set, even with colors: true', () => {
+    const output = warnWith('1', '{ colors: true }');
 
-    expect(stdout[0]).toContain('\x1b[33mWRN\x1b[0m');
+    expect(output).toContain('[WRN] careful');
+    expect(output).not.toContain('\x1b[');
   });
 });
 
