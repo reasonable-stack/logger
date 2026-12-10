@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test';
-import { type Formatter, createLogger, formatters } from './index.js';
+import { type FormatOptions, type FormatterFactory, type LogEntry, createLogger, formatters } from './index.js';
 
 const NOW = new Date('2026-11-26T17:57:26.351Z');
+const PID = process.pid.toString().padStart(5, ' ');
 
 let stdout: string[];
 let stderr: string[];
@@ -78,13 +79,19 @@ describe('json', () => {
   test('writes one JSON object per line', () => {
     createLogger({ json: true }).info('server started');
 
-    expect(stdout).toEqual(['{"level":"INFO","message":"server started","timestamp":"2026-11-26T17:57:26.351Z"}\n']);
+    expect(stdout).toEqual([`{"pid":${process.pid},"level":"INFO","message":"server started","timestamp":"2026-11-26T17:57:26.351Z"}\n`]);
   });
 
   test('renders errors as name and message', () => {
     createLogger({ json: true }).error(new RangeError('page must be positive'));
 
     expect(JSON.parse(stderr[0]!).message).toBe('RangeError: page must be positive');
+  });
+
+  test('keeps multi-line messages as they are', () => {
+    createLogger({ json: true }).info('first\nsecond');
+
+    expect(JSON.parse(stdout[0]!).message).toBe('first\nsecond');
   });
 
   test('has no colors, even when they are on', () => {
@@ -95,27 +102,35 @@ describe('json', () => {
 });
 
 describe('pretty', () => {
-  test('writes the UTC time, the level label and the message', () => {
+  test('writes the UTC time, the pid, the level label and the message', () => {
     createLogger({ colors: false }).info('server started');
 
-    expect(stdout).toEqual(['17:57:26.351 [INF] server started\n']);
+    expect(stdout).toEqual([`17:57:26.351 [${PID}] [INF] server started\n`]);
   });
 
   test('renders errors as name and message', () => {
     createLogger({ colors: false }).error(new TypeError('boom'));
 
-    expect(stderr).toEqual(['17:57:26.351 [ERR] TypeError: boom\n']);
+    expect(stderr).toEqual([`17:57:26.351 [${PID}] [ERR] TypeError: boom\n`]);
   });
 
-  test('dims the time and colors the label by severity', () => {
+  test('joins multi-line messages into one line', () => {
+    createLogger({ colors: false }).info('first\n  second  \nthird\n');
+
+    expect(stdout).toEqual([`17:57:26.351 [${PID}] [INF] first second third\n`]);
+  });
+
+  test('dims the time and the pid, and colors the label by severity', () => {
     logAll(createLogger({ level: 'debug', colors: true }));
 
+    const prefix = `\x1b[2m17:57:26.351\x1b[0m [\x1b[2m${PID}\x1b[0m]`;
+
     expect([...stderr, ...stdout]).toEqual([
-      '\x1b[2m17:57:26.351\x1b[0m [\x1b[31mERR\x1b[0m] e\n',
-      '\x1b[2m17:57:26.351\x1b[0m [\x1b[33mWRN\x1b[0m] w\n',
-      '\x1b[2m17:57:26.351\x1b[0m [\x1b[36mNTC\x1b[0m] n\n',
-      '\x1b[2m17:57:26.351\x1b[0m [INF] i\n',
-      '\x1b[2m17:57:26.351\x1b[0m [\x1b[2mDBG\x1b[0m] d\n',
+      `${prefix} [\x1b[31mERR\x1b[0m] e\n`,
+      `${prefix} [\x1b[33mWRN\x1b[0m] w\n`,
+      `${prefix} [\x1b[36mNTC\x1b[0m] n\n`,
+      `${prefix} [INF] i\n`,
+      `${prefix} [\x1b[2mDBG\x1b[0m] d\n`,
     ]);
   });
 });
@@ -147,30 +162,50 @@ describe('colors', () => {
 });
 
 describe('custom formatters', () => {
-  test('win over json, and get the entry and the options', () => {
-    const calls: Parameters<Formatter>[] = [];
-    const format: Formatter = (...args) => (calls.push(args), 'custom');
+  test('win over json, get the options once and then each entry', () => {
+    const options: FormatOptions[] = [];
+    const entries: LogEntry[] = [];
+    const format: FormatterFactory = (opts) => (options.push(opts), (entry) => (entries.push(entry), 'custom'));
 
-    createLogger({ format, json: true, colors: false }).notice('hello');
+    const log = createLogger({ format, json: true, colors: false });
+    log.notice('hello');
+    log.notice('again');
 
-    expect(stdout).toEqual(['custom\n']);
-    expect(calls).toEqual([[
-      { level: expect.objectContaining({ name: 'NOTICE', severity: 5 }), message: 'hello', timestamp: NOW },
-      { colors: false },
-    ]]);
+    expect(stdout).toEqual(['custom\n', 'custom\n']);
+    expect(options).toEqual([{ colors: false, paint: expect.any(Function) }]);
+    expect(entries).toEqual(['hello', 'again'].map((message) => ({
+      pid: process.pid,
+      level: expect.objectContaining({ name: 'NOTICE', severity: 5 }),
+      message,
+      timestamp: NOW,
+    })));
+  });
+
+  test('get a paint that only styles when colors are on', () => {
+    const shout = (str: string) => str.toUpperCase();
+    const format: FormatterFactory = ({ paint }) => (entry) => paint(shout, String(entry.message));
+
+    createLogger({ format, colors: true }).info('loud');
+    createLogger({ format, colors: false }).info('quiet');
+
+    expect(stdout).toEqual(['LOUD\n', 'quiet\n']);
   });
 
   test('have their output trimmed and end in a single newline', () => {
-    createLogger({ format: () => '  padded \n\n' }).info('x');
+    createLogger({ format: () => () => '  padded \n\n' }).info('x');
 
     expect(stdout).toEqual(['padded\n']);
   });
 
   test('can build on the built-in ones', () => {
-    const withPid: Formatter = (entry, options) => `[42] ${formatters.pretty(entry, options)}`;
+    const tagged: FormatterFactory = (options) => {
+      const pretty = formatters.pretty(options);
 
-    createLogger({ format: withPid, colors: false }).info('worker ready');
+      return (entry) => `[api] ${pretty(entry)}`;
+    };
 
-    expect(stdout).toEqual(['[42] 17:57:26.351 [INF] worker ready\n']);
+    createLogger({ format: tagged, colors: false }).info('worker ready');
+
+    expect(stdout).toEqual([`[api] 17:57:26.351 [${PID}] [INF] worker ready\n`]);
   });
 });

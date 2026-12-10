@@ -6,6 +6,7 @@ export namespace u {
   export type ctor<T>   = new (...args: any[]) => T;
   export type expand<T> = T extends object ? { [K in keyof T]: T[K] }
                         : never;
+  export type self<T>   = (value: T) => T;
   export type unwrap<T> = T extends Array<infer S>   ? S
                         : T extends Set<infer S>     ? S
                         : T extends WeakSet<infer S> ? S

@@ -29,10 +29,10 @@ log.error(new Error('connection refused'));
 ```
 
 ```text
-14:03:07.512 [DBG] connecting to the database
-14:03:07.512 [INF] server listening on :3000
-14:03:07.513 [WRN] config file not found, using defaults
-14:03:07.513 [ERR] Error: connection refused
+14:03:07.512 [ 4242] [DBG] connecting to the database
+14:03:07.512 [ 4242] [INF] server listening on :3000
+14:03:07.513 [ 4242] [WRN] config file not found, using defaults
+14:03:07.513 [ 4242] [ERR] Error: connection refused
 ```
 
 ## Levels
@@ -57,13 +57,13 @@ log.info('request handled');  // ignored
 
 ## Options
 
-| option   | type        | default           | description                        |
-| :------- | :---------- | :---------------- | :--------------------------------- |
-| `level`  | `Level`     | `'info'`          | least severe level written         |
-| `json`   | `boolean`   | `false`           | one JSON object per line           |
-| `format` | `Formatter` | `undefined`       | custom formatter, wins over `json` |
-| `silent` | `boolean`   | `false`           | only write errors, ignores `level` |
-| `colors` | `boolean`   | unless `NO_COLOR` | ANSI colors in `pretty` output     |
+| option   | type               | default           | description                        |
+| :------- | :----------------- | :---------------- | :--------------------------------- |
+| `level`  | `Level`            | `'info'`          | least severe level written         |
+| `json`   | `boolean`          | `false`           | one JSON object per line           |
+| `format` | `FormatterFactory` | `undefined`       | custom formatter, wins over `json` |
+| `silent` | `boolean`          | `false`           | only write errors, ignores `level` |
+| `colors` | `boolean`          | unless `NO_COLOR` | ANSI colors in `pretty` output     |
 
 `Level` is one of `'error'`, `'warning'`, `'notice'`, `'info'` or `'debug'`,
 always in lowercase.
@@ -71,11 +71,11 @@ always in lowercase.
 ## Output formats
 
 The default, `pretty`, is meant for a human reading a terminal: the time of
-day in UTC (dimmed) followed by the level label (colored by severity) and the
-message.
+day in UTC (dimmed), the process id padded to five characters (dimmed), the
+level label (colored by severity) and the message.
 
 ```text
-17:57:26.351 [INF] server started
+17:57:26.351 [ 4242] [INF] server started
 ```
 
 Colors are on unless the [`NO_COLOR`][no-color] environment variable is set
@@ -92,34 +92,54 @@ full ISO 8601 string in UTC:
 const log = createLogger({ json: true });
 
 log.error(new RangeError('page must be positive'));
-// => {"level":"ERROR","message":"RangeError: page must be positive","timestamp":"2026-11-26T17:57:26.351Z"}
+// => {"pid":4242,"level":"ERROR","message":"RangeError: page must be positive","timestamp":"2026-11-26T17:57:26.351Z"}
 ```
 
 ## Custom formatters
 
-A `Formatter` is a function from a `LogEntry` and the logger's
-`FormatOptions` to a string. The logger trims whatever it returns and adds a
+The `format` option takes a `FormatterFactory`. The logger calls it once with
+its `FormatOptions` and gets back a `Formatter`, a function from a `LogEntry`
+to a string. The logger trims whatever the `Formatter` returns and adds a
 single trailing newline.
 
-| field       | type              | description                         |
-| :---------- | :---------------- | :---------------------------------- |
-| `level`     | `object`          | `{ severity, name, abv, stream }`   |
-| `message`   | `string \| Error` | exactly what was passed to a method |
-| `timestamp` | `Date`            | when the method was called          |
+| field       | type              | description                                |
+| :---------- | :---------------- | :----------------------------------------- |
+| `pid`       | `number`          | the id of the process that logged it       |
+| `level`     | `object`          | `{ severity, name, abv, stream, primary }` |
+| `message`   | `string \| Error` | exactly what was passed to a method        |
+| `timestamp` | `Date`            | when the method was called                 |
 
-`FormatOptions` is `{ colors: boolean }`, the logger's `colors` option.
+`FormatOptions` is `{ colors, paint }`: `colors` is the logger's `colors`
+option, and `paint(style, str)` returns `style(str)` when colors are on and
+`str` untouched when they're off. A level's `primary` is the style its label
+is colored with:
 
-Both built-in formatters are exported as `formatters.pretty` and
+```ts
+import { createLogger, type FormatterFactory } from '@reasonable-stack/logger';
+
+const short: FormatterFactory = ({ paint }) => ({ level, message }) =>
+  `${paint(level.primary, level.abv)} ${message}`;
+
+const log = createLogger({ format: short });
+
+log.warning('careful'); // => WRN careful
+```
+
+Both built-in factories are exported as `formatters.pretty` and
 `formatters.json`, so a custom one can build on them:
 
 ```ts
-import { createLogger, formatters, type Formatter } from '@reasonable-stack/logger';
+import { createLogger, formatters, type FormatterFactory } from '@reasonable-stack/logger';
 
-const withPid: Formatter = (entry, options) => `[${process.pid}] ${formatters.pretty(entry, options)}`;
+const tagged: FormatterFactory = (options) => {
+  const pretty = formatters.pretty(options);
 
-const log = createLogger({ format: withPid });
+  return (entry) => `[api] ${pretty(entry)}`;
+};
 
-log.info('worker ready'); // => [4242] 17:57:26.351 [INF] worker ready
+const log = createLogger({ format: tagged });
+
+log.info('worker ready'); // => [api] 17:57:26.351 [ 4242] [INF] worker ready
 ```
 
 ## Things worth knowing
@@ -133,6 +153,8 @@ log.info('worker ready'); // => [4242] 17:57:26.351 [INF] worker ready
   option turn them off: output piped to a file keeps its ANSI escape codes
   unless you pass `colors: false`.
 - **Pretty timestamps are UTC time only**, with no date and no offset.
+- **Pretty messages fit on one line.** Each line of a multi-line message is
+  trimmed and they're joined with spaces. `json` keeps the message as is.
 - **Node.js or Bun only.** Entries are written with `process.stdout` and
   `process.stderr`, so it won't run in a browser.
 
