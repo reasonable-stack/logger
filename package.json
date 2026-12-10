@@ -1,10 +1,10 @@
 {
   "name": "@reasonable-stack/logger",
   "version": "0.3.1",
-  "description": "A reasonably good logger.",
+  "description": "A reasonably good lightweight logger.",
   "author": "Rafael Willians <me@rwillians.com>",
   "license": "MIT",
-  "keywords": ["log", "logger", "pretty"],
+  "keywords": ["json", "log", "logger", "pretty"],
   "publishConfig": {
     "access": "public"
   },
