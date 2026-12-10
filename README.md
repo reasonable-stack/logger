@@ -1,6 +1,6 @@
 # @reasonable-stack/logger
 
-A reasonably good logger.
+A reasonably good lightweight logger.
 
 Five methods, one per [syslog][syslog] severity from `error` down to `debug`,
 written to `stdout` / `stderr` as either colored text for terminals or one JSON
@@ -79,9 +79,9 @@ message.
 ```
 
 Colors are on unless the [`NO_COLOR`][no-color] environment variable is set
-to a non-empty value. Pass `colors: false` to turn them off for a logger
-writing to a file or a collector, or `colors: true` to keep them on whatever
-`NO_COLOR` says. The `json` formatter never has colors.
+to a non-empty value, which always wins: `colors: true` doesn't bring them
+back. Pass `colors: false` to turn them off for a logger writing to a file or
+a collector. The `json` formatter never has colors.
 
 [no-color]: https://no-color.org
 
