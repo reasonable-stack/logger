@@ -1,6 +1,6 @@
 {
   "name": "@reasonable-stack/logger",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A reasonably good logger.",
   "author": "Rafael Willians <me@rwillians.com>",
   "license": "MIT",
